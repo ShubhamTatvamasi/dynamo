@@ -88,5 +88,8 @@ spec:
             configMapKeyRef:
               name: models
               key: BUCKET_PORT
+
+        - name: AWS_ENDPOINT
+          value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
 EOF
 ```
