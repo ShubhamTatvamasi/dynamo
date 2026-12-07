@@ -13,6 +13,21 @@ spec:
 EOF
 ```
 
+```
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hf-model-downloader-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: ceph-block
+  volumeMode: Filesystem
+  resources:
+    requests:
+      storage: 2Ti
+```
+
 Deploy pod for downloading the models offline:
 ```yaml 
 kubectl apply -f - << 'EOF'
