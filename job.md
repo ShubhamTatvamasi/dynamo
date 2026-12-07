@@ -97,3 +97,6 @@ spec:
 EOF
 ```
 
+```bash
+kubectl delete job hf-model-download-upload
+```
