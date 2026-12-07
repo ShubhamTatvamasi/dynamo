@@ -1,5 +1,9 @@
 # Download models
 
+```bash
+kubectl exec deployment/hf-model-downloader -it -- sh
+```
+
 download model:
 ```bash
 kubectl exec deployment/hf-model-downloader -- sh -c '
