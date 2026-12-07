@@ -15,7 +15,7 @@ EOF
 
 Get bucket name:
 ```bash
-kubectl get objectbucketclaim models -o jsonpath='{.spec.bucketName}'
+kubectl get configmap models -o yaml
 ```
 
 Get keys:
