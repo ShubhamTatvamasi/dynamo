@@ -1,7 +1,7 @@
 # Download models
 
 ```bash
-kubectl exec deployment/hf-model-downloader -it -- sh
+kubectl exec deployment/hf-model-downloader -it -- bash
 ```
 
 ```bash
