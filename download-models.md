@@ -8,6 +8,11 @@ kubectl exec deployment/hf-model-downloader -it -- sh
 MODEL=moonshotai/Kimi-K3.1-Pro
 ```
 
+Check available storage before download:
+```bash
+kubectl exec deployment/hf-model-downloader -- df -h /models
+```
+
 download model:
 ```bash
 kubectl exec deployment/hf-model-downloader -- sh -c '
