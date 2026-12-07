@@ -95,7 +95,7 @@ spec:
 EOF
 ```
 
-
+Make bucket public:
 ```
 kubectl exec deployment/hf-model-downloader -- sh -c '
 cat > /tmp/public-read-policy.json <<EOF
