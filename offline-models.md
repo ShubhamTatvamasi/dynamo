@@ -14,6 +14,7 @@ EOF
 ```
 
 ```
+kubectl apply -f - << EOF
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -26,6 +27,7 @@ spec:
   resources:
     requests:
       storage: 2Ti
+EOF
 ```
 
 Deploy pod for downloading the models offline:
