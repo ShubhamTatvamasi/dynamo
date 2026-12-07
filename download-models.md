@@ -5,7 +5,11 @@ kubectl exec deployment/hf-model-downloader -it -- sh
 ```
 
 ```bash
+SIZE=1.56 TB
 MODEL=moonshotai/Kimi-K3.1-Pro
+
+SIZE=510 GB
+MODEL=deepseek-ai/DeepSeek-V4.1-Flash-1017
 ```
 
 Check available storage before download:
