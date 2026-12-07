@@ -13,17 +13,6 @@ spec:
 EOF
 ```
 
-Get bucket name:
-```bash
-kubectl get configmap models -o yaml
-```
-
-Get keys:
-```
-kubectl get secret models -o json \
-  | jq -r '.data | to_entries[] | "\(.key)=\(.value | @base64d)"'
-```
-
 Deploy pod for downloading the models offline:
 ```yaml 
 kubectl apply -f - << 'EOF'
