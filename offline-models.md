@@ -27,69 +27,81 @@ kubectl get secret models -o json \
 Deploy pod for downloading the models offline:
 ```yaml 
 kubectl apply -f - << EOF
-apiVersion: v1
-kind: Pod
+apiVersion: apps/v1
+kind: Deployment
 metadata:
   name: hf-model-downloader
   labels:
     app: hf-model-downloader
 spec:
-  restartPolicy: Never
-  containers:
-    - name: downloader
-      image: python:3.15-alpine
-      imagePullPolicy: Always
-      command:
-        - /bin/sh
-        - -c
-      args:
-        - |
-          set -e
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hf-model-downloader
+  template:
+    metadata:
+      labels:
+        app: hf-model-downloader
+    spec:
+      containers:
+        - name: downloader
+          image: python:3.15-alpine
+          imagePullPolicy: Always
+          command:
+            - /bin/sh
+            - -c
+          args:
+            - |
+              set -e
+              apk add --no-cache aws-cli bash ca-certificates
+              pip install --no-cache-dir --upgrade huggingface_hub
+              mkdir -p /models
+              echo "Hugging Face model downloader is ready"
+              sleep infinity
 
-          apk add --no-cache aws-cli bash ca-certificates
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: models
+                  key: AWS_ACCESS_KEY_ID
 
-          pip install --no-cache-dir --upgrade huggingface_hub
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: models
+                  key: AWS_SECRET_ACCESS_KEY
 
-          mkdir -p /models
+            - name: AWS_DEFAULT_REGION
+              value: us-east-1
 
-          echo "Hugging Face downloader is ready"
-          sleep infinity
+            - name: BUCKET_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: models
+                  key: BUCKET_NAME
 
-      env:
-        - name: AWS_ACCESS_KEY_ID
-          valueFrom:
-            secretKeyRef:
-              name: models
-              key: AWS_ACCESS_KEY_ID
+            - name: BUCKET_HOST
+              valueFrom:
+                configMapKeyRef:
+                  name: models
+                  key: BUCKET_HOST
 
-        - name: AWS_SECRET_ACCESS_KEY
-          valueFrom:
-            secretKeyRef:
-              name: models
-              key: AWS_SECRET_ACCESS_KEY
+            - name: BUCKET_PORT
+              valueFrom:
+                configMapKeyRef:
+                  name: models
+                  key: BUCKET_PORT
 
-        - name: AWS_DEFAULT_REGION
-          value: us-east-1
+            - name: AWS_ENDPOINT
+              value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
 
-        - name: BUCKET_NAME
-          valueFrom:
-            configMapKeyRef:
-              name: models
-              key: BUCKET_NAME
-
-        - name: BUCKET_HOST
-          valueFrom:
-            configMapKeyRef:
-              name: models
-              key: BUCKET_HOST
-
-        - name: BUCKET_PORT
-          valueFrom:
-            configMapKeyRef:
-              name: models
-              key: BUCKET_PORT
-
-        - name: AWS_ENDPOINT
-          value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
 EOF
 ```
