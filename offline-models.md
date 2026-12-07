@@ -93,7 +93,7 @@ spec:
                   name: models
                   key: BUCKET_PORT
 
-            - name: AWS_ENDPOINT
+            - name: AWS_ENDPOINT_URL
               value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
 
           resources:
