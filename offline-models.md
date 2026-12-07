@@ -60,7 +60,7 @@ spec:
           args:
             - |
               set -e
-              apk add --no-cache aws-cli bash ca-certificates curl
+              apk add --no-cache aws-cli bash tmux ca-certificates curl
               pip install --no-cache-dir --upgrade huggingface_hub
               mkdir -p /models
               echo "Hugging Face model downloader is ready"
