@@ -1,7 +1,7 @@
 apiVersion: nvidia.com/v1beta1
 kind: DynamoGraphDeployment
 metadata:
-  name: kimi-k3-1-pro-vllm-b300-agg
+  name: kimi-k3-1-pro-b300-agg
   namespace: dev-infra-models
 spec:
   backendFramework: vllm
@@ -54,71 +54,6 @@ spec:
           nodeSelector:
             nvidia.com/gpu.product: NVIDIA-B300-SXM6-AC
           terminationGracePeriodSeconds: 60
-          initContainers:
-            # Download only config/tokenizer/code metadata. The large
-            # safetensors files remain in Ceph and are streamed by vLLM.
-            - name: model-metadata-sync
-              image: python:3.15-alpine
-              imagePullPolicy: IfNotPresent
-              command:
-                - /bin/sh
-                - -c
-              args:
-                - |
-                  set -e
-
-                  apk add --no-cache aws-cli ca-certificates
-
-                  S3_PATH="s3://${BUCKET_NAME}/models/Kimi-K3.1-Pro/"
-                  LOCAL_DIR="/model-metadata"
-
-                  echo "Syncing model metadata from ${S3_PATH}..."
-                  aws s3 sync "$S3_PATH" "$LOCAL_DIR" \
-                    --exclude ".cache/*" \
-                    --exclude "*.safetensors" \
-                    --exclude "*.pt" \
-                    --exclude "*.pth" \
-                    --exclude "*.bin" \
-                    --exclude "*.tensors"
-
-                  test -s "$LOCAL_DIR/config.json"
-                  test -s "$LOCAL_DIR/model.safetensors.index.json"
-
-                  echo "Model metadata sync completed successfully."
-              env:
-                - name: AWS_ACCESS_KEY_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: models
-                      key: AWS_ACCESS_KEY_ID
-                - name: AWS_SECRET_ACCESS_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: models
-                      key: AWS_SECRET_ACCESS_KEY
-                - name: AWS_DEFAULT_REGION
-                  value: us-east-1
-                - name: BUCKET_NAME
-                  valueFrom:
-                    configMapKeyRef:
-                      name: models
-                      key: BUCKET_NAME
-                - name: BUCKET_HOST
-                  valueFrom:
-                    configMapKeyRef:
-                      name: models
-                      key: BUCKET_HOST
-                - name: BUCKET_PORT
-                  valueFrom:
-                    configMapKeyRef:
-                      name: models
-                      key: BUCKET_PORT
-                - name: AWS_ENDPOINT_URL
-                  value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
-              volumeMounts:
-                - name: model-metadata
-                  mountPath: /model-metadata
-
           containers:
             - name: main
               image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.7.0-kimi-k3.1-pro-dev.1
@@ -130,8 +65,6 @@ spec:
               args:
                 - --model
                 - $(MODEL_NAME)
-                - --model-weights
-                - $(MODEL_WEIGHTS)
                 - --served-model-name
                 - moonshotai/Kimi-K3.1-Pro
                 - --tensor-parallel-size
@@ -147,9 +80,6 @@ spec:
                 - --reasoning-parser
                 - kimi_k3
                 - --dyn-reasoning-parser
-                - kimi_k3
-                - --enable-auto-tool-choice
-                - --tool-call-parser
                 - kimi_k3
                 - --dyn-tool-call-parser
                 - kimi_k3
@@ -179,8 +109,6 @@ spec:
                       name: models
                       key: BUCKET_PORT
                 - name: MODEL_NAME
-                  value: /model-metadata
-                - name: MODEL_WEIGHTS
                   value: "s3://$(BUCKET_NAME)/models/Kimi-K3.1-Pro"
                 - name: AWS_ACCESS_KEY_ID
                   valueFrom:
@@ -202,10 +130,6 @@ spec:
                   value: "0"
                 - name: HF_HOME
                   value: /tmp/huggingface
-                - name: HF_HUB_OFFLINE
-                  value: "1"
-                - name: TRANSFORMERS_OFFLINE
-                  value: "1"
                 - name: VLLM_WORKER_MULTIPROC_METHOD
                   value: fork
                 - name: VLLM_ENGINE_READY_TIMEOUT_S
@@ -251,10 +175,3 @@ spec:
                     - SYS_RESOURCE
                 runAsUser: 0
                 runAsGroup: 0
-              volumeMounts:
-                - name: model-metadata
-                  mountPath: /model-metadata
-          volumes:
-            - name: model-metadata
-              emptyDir:
-                sizeLimit: 20Gi
