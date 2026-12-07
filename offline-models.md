@@ -13,6 +13,7 @@ spec:
 EOF
 ```
 
+Create PVC"
 ```
 kubectl apply -f - << EOF
 apiVersion: v1
