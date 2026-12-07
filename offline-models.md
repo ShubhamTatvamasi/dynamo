@@ -26,7 +26,7 @@ kubectl get secret models -o json \
 
 Deploy pod for downloading the models offline:
 ```yaml 
-kubectl apply -f - << EOF
+kubectl apply -f - << 'EOF'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -103,5 +103,5 @@ spec:
             limits:
               cpu: "2"
               memory: 2Gi
-EOF
+'EOF'
 ```
