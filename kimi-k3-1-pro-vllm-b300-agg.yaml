@@ -1,0 +1,260 @@
+apiVersion: nvidia.com/v1beta1
+kind: DynamoGraphDeployment
+metadata:
+  name: kimi-k3-1-pro-vllm-b300-agg
+  namespace: dev-infra-models
+spec:
+  backendFramework: vllm
+  components:
+    - name: Frontend
+      type: frontend
+      replicas: 1
+      podTemplate:
+        spec:
+          containers:
+            - name: main
+              image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.7.0-kimi-k3.1-pro-dev.1@sha256:d288a996e86281e181b57bbf6de07206f7a7003a26f661684d41185cf1bb3db7
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -m
+                - dynamo.frontend
+              args:
+                - --http-host
+                - 0.0.0.0
+                - --http-port
+                - "8000"
+                - --dyn-chat-processor
+                - dynamo
+                - --router-session-affinity-ttl-secs
+                - "900"
+                - --trust-remote-code
+              env:
+                - name: DYN_ROUTER_MODE
+                  value: round-robin
+                - name: HF_HUB_OFFLINE
+                  value: "1"
+                - name: TRANSFORMERS_OFFLINE
+                  value: "1"
+                - name: DYN_ROUTER_ACTIVE_REQUEST_EXPIRY_SECS
+                  value: "3600"
+                - name: DYN_TOKENIZER_CACHE_BYTES
+                  value: "8589934592"
+              resources:
+                requests:
+                  cpu: "16"
+                  memory: 128Gi
+
+    - name: Worker
+      type: worker
+      replicas: 1
+      sharedMemorySize: 64Gi
+      podTemplate:
+        spec:
+          nodeSelector:
+            nvidia.com/gpu.product: NVIDIA-B300-SXM6-AC
+          terminationGracePeriodSeconds: 60
+          initContainers:
+            # Download only config/tokenizer/code metadata. The large
+            # safetensors files remain in Ceph and are streamed by vLLM.
+            - name: model-metadata-sync
+              image: python:3.15-alpine
+              imagePullPolicy: IfNotPresent
+              command:
+                - /bin/sh
+                - -c
+              args:
+                - |
+                  set -e
+
+                  apk add --no-cache aws-cli ca-certificates
+
+                  S3_PATH="s3://${BUCKET_NAME}/models/Kimi-K3.1-Pro/"
+                  LOCAL_DIR="/model-metadata"
+
+                  echo "Syncing model metadata from ${S3_PATH}..."
+                  aws s3 sync "$S3_PATH" "$LOCAL_DIR" \
+                    --exclude ".cache/*" \
+                    --exclude "*.safetensors" \
+                    --exclude "*.pt" \
+                    --exclude "*.pth" \
+                    --exclude "*.bin" \
+                    --exclude "*.tensors"
+
+                  test -s "$LOCAL_DIR/config.json"
+                  test -s "$LOCAL_DIR/model.safetensors.index.json"
+
+                  echo "Model metadata sync completed successfully."
+              env:
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: models
+                      key: AWS_ACCESS_KEY_ID
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: models
+                      key: AWS_SECRET_ACCESS_KEY
+                - name: AWS_DEFAULT_REGION
+                  value: us-east-1
+                - name: BUCKET_NAME
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_NAME
+                - name: BUCKET_HOST
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_HOST
+                - name: BUCKET_PORT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_PORT
+                - name: AWS_ENDPOINT_URL
+                  value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
+              volumeMounts:
+                - name: model-metadata
+                  mountPath: /model-metadata
+
+          containers:
+            - name: main
+              image: nvcr.io/nvidia/ai-dynamo/vllm-runtime:1.7.0-kimi-k3.1-pro-dev.1@sha256:d288a996e86281e181b57bbf6de07206f7a7003a26f661684d41185cf1bb3db7
+              imagePullPolicy: IfNotPresent
+              command:
+                - python3
+                - -m
+                - dynamo.vllm
+              args:
+                - --model
+                - $(MODEL_NAME)
+                - --model-weights
+                - $(MODEL_WEIGHTS)
+                - --served-model-name
+                - moonshotai/Kimi-K3.1-Pro
+                - --tensor-parallel-size
+                - "8"
+                - --distributed-executor-backend
+                - mp
+                - --attention-backend
+                - FLASHMLA_SPARSE
+                - --trust-remote-code
+                - --language-model-only
+                - --override-generation-config
+                - '{"temperature":1.0,"top_p":0.95}'
+                - --reasoning-parser
+                - kimi_k3
+                - --dyn-reasoning-parser
+                - kimi_k3
+                - --enable-auto-tool-choice
+                - --tool-call-parser
+                - kimi_k3
+                - --dyn-tool-call-parser
+                - kimi_k3
+                - --gpu-memory-utilization
+                - "0.96"
+                - --load-format
+                - runai_streamer
+                - --model-loader-extra-config
+                - '{"concurrency":16}'
+                - --max-num-seqs
+                - "128"
+                - --no-enable-flashinfer-autotune
+              env:
+                - name: BUCKET_NAME
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_NAME
+                - name: BUCKET_HOST
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_HOST
+                - name: BUCKET_PORT
+                  valueFrom:
+                    configMapKeyRef:
+                      name: models
+                      key: BUCKET_PORT
+                - name: MODEL_NAME
+                  value: /model-metadata
+                - name: MODEL_WEIGHTS
+                  value: "s3://$(BUCKET_NAME)/models/Kimi-K3.1-Pro"
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: models
+                      key: AWS_ACCESS_KEY_ID
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: models
+                      key: AWS_SECRET_ACCESS_KEY
+                - name: AWS_DEFAULT_REGION
+                  value: us-east-1
+                - name: AWS_ENDPOINT_URL
+                  value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
+                - name: AWS_EC2_METADATA_DISABLED
+                  value: "true"
+                - name: RUNAI_STREAMER_S3_USE_VIRTUAL_ADDRESSING
+                  value: "0"
+                - name: HF_HOME
+                  value: /tmp/huggingface
+                - name: HF_HUB_OFFLINE
+                  value: "1"
+                - name: TRANSFORMERS_OFFLINE
+                  value: "1"
+                - name: VLLM_WORKER_MULTIPROC_METHOD
+                  value: fork
+                - name: VLLM_ENGINE_READY_TIMEOUT_S
+                  value: "3600"
+                - name: VLLM_RPC_TIMEOUT
+                  value: "600000"
+                - name: VLLM_USE_V2_MODEL_RUNNER
+                  value: "1"
+                - name: VLLM_USE_RUST_FRONTEND
+                  value: "1"
+                - name: VLLM_PREFIX_CACHE_RETENTION_INTERVAL
+                  value: "0"
+                - name: VLLM_ALLREDUCE_USE_FLASHINFER
+                  value: "0"
+                - name: DYN_SELF_HOST_METADATA
+                  value: "1"
+                - name: DYN_REQUEST_PLANE
+                  value: tcp
+                - name: ETCD_LEASE_TTL
+                  value: "120"
+                - name: NCCL_CUMEM_ENABLE
+                  value: "1"
+                - name: NCCL_P2P_LEVEL
+                  value: NVL
+                - name: NCCL_MNNVL_ENABLE
+                  value: "1"
+                - name: NCCL_NVLS_ENABLE
+                  value: "1"
+              resources:
+                requests:
+                  cpu: "128"
+                  memory: 1Ti
+                  ephemeral-storage: 64Gi
+                  nvidia.com/gpu: "8"
+                limits:
+                  nvidia.com/gpu: "8"
+              securityContext:
+                allowPrivilegeEscalation: false
+                capabilities:
+                  add:
+                    - IPC_LOCK
+                    - SYS_PTRACE
+                    - SYS_RESOURCE
+                runAsUser: 0
+                runAsGroup: 0
+              volumeMounts:
+                - name: model-metadata
+                  mountPath: /model-metadata
+          volumes:
+            - name: model-metadata
+              emptyDir:
+                sizeLimit: 20Gi
