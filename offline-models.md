@@ -32,7 +32,7 @@ EOF
 
 Deploy pod for downloading the models offline:
 ```yaml 
-kubectl apply -f - << 'EOF'
+kubectl apply -f - <<'EOF'
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -59,7 +59,7 @@ spec:
           args:
             - |
               set -e
-              apk add --no-cache aws-cli bash ca-certificates
+              apk add --no-cache aws-cli bash ca-certificates curl
               pip install --no-cache-dir --upgrade huggingface_hub
               mkdir -p /models
               echo "Hugging Face model downloader is ready"
@@ -102,13 +102,14 @@ spec:
             - name: AWS_ENDPOINT_URL
               value: "http://$(BUCKET_HOST):$(BUCKET_PORT)"
 
-          resources:
-            requests:
-              cpu: 250m
-              memory: 512Mi
-            limits:
-              cpu: "2"
-              memory: 2Gi
+          volumeMounts:
+            - name: model-storage
+              mountPath: /models
+
+      volumes:
+        - name: model-storage
+          persistentVolumeClaim:
+            claimName: hf-model-downloader-pvc
 EOF
 ```
 
