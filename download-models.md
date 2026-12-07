@@ -4,6 +4,10 @@
 kubectl exec deployment/hf-model-downloader -it -- sh
 ```
 
+```bash
+MODEL=moonshotai/Kimi-K3.1-Pro
+```
+
 download model:
 ```bash
 kubectl exec deployment/hf-model-downloader -- sh -c '
