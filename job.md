@@ -99,4 +99,6 @@ EOF
 
 ```bash
 kubectl delete job hf-model-download-upload
+kubectl delete deploy hf-model-downloader
+kubectl delete pvc hf-model-downloader-pvc
 ```
