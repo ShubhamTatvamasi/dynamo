@@ -1,5 +1,6 @@
 # Download models
 
+download model:
 ```bash
 kubectl exec deployment/hf-model-downloader -- sh -c '
 set -e
@@ -29,3 +30,18 @@ echo "Completed successfully!"
 '
 ```
 
+List models:
+```bash
+kubectl exec deployment/hf-model-downloader -- sh -c '
+aws s3 ls "s3://${BUCKET_NAME}/models/"
+'
+```
+
+Delete a model from bucket:
+```bash
+kubectl exec deployment/hf-model-downloader -- sh -c '
+aws s3 rm \
+  "s3://${BUCKET_NAME}/models/tiny-random-gpt2/" \
+  --recursive
+'
+```
