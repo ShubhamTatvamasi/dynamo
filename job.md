@@ -28,7 +28,8 @@ spec:
               apk add --no-cache aws-cli ca-certificates curl
               pip install --no-cache-dir --upgrade huggingface_hub
 
-              MODEL="deepseek-ai/DeepSeek-V4.1-Flash-1017"
+              # MODEL="deepseek-ai/DeepSeek-V4.1-Flash-1017"
+              MODEL=moonshotai/Kimi-K3.1-Pro
               DIR="${MODEL##*/}"
               LOCAL_DIR="/models/$DIR"
               S3_PATH="s3://${BUCKET_NAME}/models/$DIR/"
